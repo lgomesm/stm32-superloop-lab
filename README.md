@@ -2,7 +2,7 @@
 
 Firmware de estudo para um STM32F103C8T6: cronômetro, aquisição analógica, display multiplexado e alarme com comunicação UART em loopback. O projeto foi desenvolvido a partir de um esqueleto de laboratório da disciplina de Sistemas Microprocessados da UFABC.
 
-> **Estado:** proposta de firmware. A sintaxe foi inspecionada, mas o código ainda não foi compilado para o alvo nem validado na placa. Pinagem e polaridade dos LEDs e do buzzer são hipóteses que precisam ser confirmadas.
+> **Estado:** proposta de firmware. O firmware foi compilado e ligado para Cortex-M3 com GNU Arm Embedded GCC 13.3.1. A importação gráfica no STM32CubeIDE 1.19 e a execução na placa estão pendentes. Pinagem e polaridade dos LEDs e do buzzer são hipóteses que precisam ser confirmadas.
 
 ## Funcionalidades
 
@@ -25,29 +25,18 @@ Firmware de estudo para um STM32F103C8T6: cronômetro, aquisição analógica, d
 
 Os botões estão configurados sem pull interno e precisam de polarização externa. O cálculo de tensão assume referência de 3,3 V; mantenha PA0 na faixa permitida pela placa e compartilhe o GND das fontes de sinal. Antes de energizar, confirme pinagem, polaridade e alimentação com o esquema real da bancada. Para ajustar o mapeamento, edite `pinos_led[]` e `PINO_BUZZER` em `main.c`.
 
-## Preparação e compilação
+## Abrir no STM32CubeIDE 1.19
 
-**Dependências:** STM32CubeIDE com CubeMX, pacote STM32CubeF1 (o `.ioc` indica V1.8.7), placa STM32F103C8T6, shield e programador compatível. O repositório não contém HAL, startup, linker script ou arquivos MSP: **não é um projeto CubeIDE completo pronto para compilar por si só**.
+1. Clone ou extraia o ZIP desta branch (codex/cubeide-1.19).
+2. No STM32CubeIDE, use **File → Import → General → Existing Projects into Workspace**.
+3. Em **Select root directory**, escolha a pasta **firmware/**. Ela contém os arquivos .project e .cproject. Selecione **final_26** e clique em **Finish**. Se o workspace já tiver outro projeto chamado final_26, use um workspace novo.
+4. Selecione **Project → Build Project**. O projeto usa o GNU Tools for STM32 da IDE. A configuração Debug deve gerar firmware/Debug/final_26.elf. Para a placa, confira as ligações e use o ST-LINK com SWD.
 
-1. Importe ou abra `firmware/final_26.ioc` no CubeIDE/CubeMX e gere um projeto STM32CubeIDE com o pacote STM32CubeF1. Confirme que o clock HSE corresponde à placa; o arquivo configura SYSCLK de 72 MHz.
-2. Após gerar o projeto, copie o conteúdo de `firmware/Core/Src/` para `Core/Src/` e o conteúdo de `firmware/Core/Inc/` para `Core/Inc/` do projeto gerado. Preserve os outros arquivos gerados, especialmente `stm32f1xx_hal_msp.c`, `stm32f1xx_it.h`, startup e linker script.
-3. Confira a configuração MSP de ADC1 e USART1, bem como a chamada de inicialização da USART1 e os handlers de ADC, EXTI3, SysTick e USART1. A USART usa 115200 baud, 8 bits, sem paridade e 1 stop bit.
-4. Compile pelo CubeIDE, resolva eventuais diferenças da versão de geração, confira as ligações e grave o firmware na placa.
-5. Depois de uma nova geração pelo CubeMX, revise novamente as alterações nos arquivos de usuário e nas inicializações. O driver do display é um arquivo de usuário separado.
+Esta branch inclui os drivers HAL/CMSIS, o startup, a configuração dos periféricos e o script de memória para 64 KiB de flash e 20 KiB de SRAM. O fluxo de compilação usa esses arquivos diretamente, sem geração prévia. O .ioc original está em [docs/final_26.ioc](docs/final_26.ioc) como referência. Foi salvo pelo CubeMX 6.18.1. O CubeIDE 1.19 vem com CubeMX 6.15.0, portanto a edição gráfica do arquivo original nessa versão não foi validada.
 
-O fluxo e os resultados esperados estão detalhados em [teste de bancada](docs/testes-de-bancada.md); as premissas estão em [decisões técnicas](docs/decisoes-tecnicas.md).
+O teste por linha de comando compilou e ligou o firmware completo com GNU Arm Embedded GCC 13.3.1. O ELF foi gerado com 9680 bytes de código/dados somente leitura e 32 bytes de dados inicializados. O linker do teste emitiu avisos da biblioteca de stubs de sistema e do segmento ELF RWX. A importação e o build pela interface da IDE ainda precisam ser conferidos na instalação 1.19.
 
-## Organização
-
-```text
-firmware/
-  final_26.ioc                 Configuração de referência do CubeMX
-  Core/Inc/                    Cabeçalhos da aplicação e do display
-  Core/Src/                    Aplicação, interrupções e driver do display
-docs/
-  decisoes-tecnicas.md         Arquitetura, limites e escolhas
-  testes-de-bancada.md         Roteiro de integração e verificação
-```
+Consulte [o roteiro de bancada](docs/testes-de-bancada.md), [as decisões técnicas](docs/decisoes-tecnicas.md) e [a origem dos drivers](docs/dependencias.md).
 
 ## Autoria e direitos
 

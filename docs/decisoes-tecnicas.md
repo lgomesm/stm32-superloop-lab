@@ -22,4 +22,4 @@ A mudança de condição envia quatro bytes ASCII `Erro` ou `-00-`. O alarme mud
 
 O código do display fornecido apagava zeros à esquerda, incompatível com os formatos exigidos; a versão aqui preserva todos os dígitos e percorre os quatro por chamada. O esqueleto tinha uma condição de varredura invertida e não atualizava o instante anterior; a implementação corrige ambos.
 
-PB12–PB15 e PB5 são apenas hipóteses de mapeamento dos LEDs e buzzer. O `.ioc` não informa seus nomes funcionais. Não foi realizada compilação STM32 nem ensaio físico; este repositório não deve ser apresentado como solução validada antes desses testes.
+PB12–PB15 e PB5 são apenas hipóteses de mapeamento dos LEDs e buzzer. O `.ioc` não informa seus nomes funcionais. O firmware foi compilado para STM32 com GNU Arm Embedded GCC 13.3.1. A importação na IDE e o ensaio físico estão pendentes.
