@@ -1,0 +1,23 @@
+# STM32CubeIDE e ferramentas
+Debug/
+Release/
+.settings/
+.metadata/
+*.elf
+*.hex
+*.bin
+*.map
+*.list
+*.o
+*.d
+*.su
+*.cyclo
+*.log
+# Arquivos temporários e credenciais
+.DS_Store
+Thumbs.db
+*.tmp
+.env
+.env.*
+*.key
+*.pem
