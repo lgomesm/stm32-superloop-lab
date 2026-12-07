@@ -45,10 +45,11 @@ uint16_t conv_7_seg(int8_t valHEX) {
     case 0x72: {sseg = 0xAF00; break;} // letra 'r' minúscula
     default: {sseg = 0xBF00; break;} // ERRO retorna "-" (so' g ligado)
   }
-  if (TIPO_DISPLAY == 0)             // 0 = ANODO COMUM sai como a tabela
+  if (TIPO_DISPLAY == 0) {           // 0 = ANODO COMUM sai como a tabela
     return sseg;
-  else                               // CATODO COMUM, inverte bits (bitwise)
+  } else {                            // CATODO COMUM, inverte bits (bitwise)
     return ~sseg;
+  }
 }
 
 
@@ -78,8 +79,11 @@ void serializar(uint16_t ser_data) {
 // faz critica do valor 'n' que tem que ser entre 0 e 9
 uint8_t conv_num_ASC(int8_t n) {
   // testa se n esta' dentro da faixa numerica
-  if ((n < 0) || (n > 9)) return 0x45; // sai cod ascii do 'E' (erro)
-  else return (0x00 | (n + 0x30));     // uint8_t <= sai cod ascii
+  if ((n < 0) || (n > 9)) {
+    return 0x45;                      // sai cod ascii do 'E' (erro)
+  } else {
+    return (0x00 | (n + 0x30));      // uint8_t <= sai cod ascii
+  }
 }
 
 
@@ -87,8 +91,11 @@ uint8_t conv_num_ASC(int8_t n) {
 // faz critica de cados, o caractere 'c' tem que estar entre 0x30 e 0x39
 int8_t conv_ASC_num(uint8_t c) {
   // testa se esta' fora da faixa numerica
-  if ((c < 0x30) || (c > 0x39)) return 0x45;  // cod ascii do 'E' (erro)
-  else return (c - 0x30);              // int8_t <= sai valor numerico
+  if ((c < 0x30) || (c > 0x39)) {
+    return 0x45;                     // cod ascii do 'E' (erro)
+  } else {
+    return (c - 0x30);               // int8_t <= sai valor numerico
+  }
 }
 
 
@@ -99,7 +106,9 @@ void mostrar_no_display(int8_t D[], uint8_t pto) {
   static uint8_t digito = 0;
   static const uint16_t selecao[4] = {0x0008, 0x0004, 0x0002, 0x0001};
   uint16_t segmentos = conv_7_seg(D[digito]);
-  if (pto & (1U << digito)) segmentos &= 0x7FFF;
+  if (pto & (1U << digito)) {
+    segmentos &= 0x7FFF;
+  }
   serializar(segmentos | selecao[digito]);
   digito = (digito + 1U) % 4U;
 }

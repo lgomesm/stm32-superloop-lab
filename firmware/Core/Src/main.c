@@ -61,6 +61,7 @@ int main(void)
 
     uint32_t t_varre = HAL_GetTick(), inicio_modo = t_varre, t_tx = t_varre;
     uint8_t modo_anterior = 255;
+    /* Mantém RX em nível alto quando não há sinal conectado. */
     GPIO_InitTypeDef rx_pin = {0};
     rx_pin.Pin = GPIO_PIN_10;
     rx_pin.Mode = GPIO_MODE_INPUT;
@@ -75,28 +76,40 @@ int main(void)
     rx_valido = 0;
     alarme_recebido = 0;
     uart_erro = 0;
-    if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK) Error_Handler();
-    if (HAL_UART_Receive_IT(&huart1, &rx_byte, 1) != HAL_OK) Error_Handler();
+    if (HAL_ADCEx_Calibration_Start(&hadc1) != HAL_OK) {
+        Error_Handler();
+    }
+    if (HAL_UART_Receive_IT(&huart1, &rx_byte, 1) != HAL_OK) {
+        Error_Handler();
+    }
     sistema_pronto = 1;
 
     while (1) {
         uint32_t agora = HAL_GetTick();
-        uint8_t a1 = botao_filtrado(GPIO_PIN_1, agora, 0); //CRONO ZBOTAO A1
-        uint8_t a2 = botao_filtrado(GPIO_PIN_2, agora, 1); //MILI VOLT ZBOTAO A2
+        uint8_t a1 = botao_filtrado(GPIO_PIN_1, agora, 0);
+        uint8_t a2 = botao_filtrado(GPIO_PIN_2, agora, 1);
         uint16_t leitura = adc_bruto;
         uint16_t crono = crono_decimos;
         uint8_t acima_limite = adc_valido && ((uint32_t)leitura * 3300U > 2500U * 4095U);
         if (requisita_adc) {
             requisita_adc = 0;
-            if (HAL_ADC_Start_IT(&hadc1) != HAL_OK) requisita_adc = 1;
+            if (HAL_ADC_Start_IT(&hadc1) != HAL_OK) {
+                requisita_adc = 1;
+            }
         }
-        /* ADC only determines the transmitted message. */
+        /* A leitura do ADC determina a mensagem enviada a cada período. */
         if ((uint32_t)(agora - t_tx) >= PERIODO_TX_MS && huart1.gState == HAL_UART_STATE_READY) {
             t_tx = agora;
-            if (acima_limite) { STR_BUFF(SNDERR); }
-            else { STR_BUFF(SNDOK); }
-            if (HAL_UART_Transmit_IT(&huart1, BufOUT, sizeof BufOUT) == HAL_OK) contador_tx++;
+            if (acima_limite) {
+                STR_BUFF(SNDERR);
+            } else {
+                STR_BUFF(SNDOK);
+            }
+            if (HAL_UART_Transmit_IT(&huart1, BufOUT, sizeof BufOUT) == HAL_OK) {
+                contador_tx++;
+            }
         }
+        /* Reinicia a recepção após erro da UART. */
         if (uart_erro) {
             HAL_NVIC_DisableIRQ(USART1_IRQn);
             uart_erro = 0;
@@ -106,9 +119,12 @@ int main(void)
             HAL_UART_AbortReceive(&huart1);
             __HAL_UART_CLEAR_OREFLAG(&huart1);
             memset(BufIN, 0, sizeof BufIN);
-            if (HAL_UART_Receive_IT(&huart1, &rx_byte, 1) != HAL_OK) uart_erro = 1;
+            if (HAL_UART_Receive_IT(&huart1, &rx_byte, 1) != HAL_OK) {
+                uart_erro = 1;
+            }
             HAL_NVIC_EnableIRQ(USART1_IRQn);
         }
+        /* Protege a leitura e a atualização do estado compartilhado com a UART. */
         HAL_NVIC_DisableIRQ(USART1_IRQn);
         uint32_t tempo_rx = HAL_GetTick();
         uint8_t comunicacao_ativa = rx_valido && !uart_erro && ((uint32_t)(tempo_rx - ultimo_rx_ms) <= TIMEOUT_RX_MS);
@@ -118,6 +134,7 @@ int main(void)
         }
         uint8_t erro_ativo = comunicacao_ativa && alarme_recebido;
         HAL_NVIC_EnableIRQ(USART1_IRQn);
+        /* Prioridade: alarme, A1, A2 e repouso. */
         uint8_t modo = erro_ativo ? 3U : (a1 ? 1U : (a2 ? 2U : 0U));
         if (modo != modo_anterior) {
             modo_anterior = modo;
@@ -125,45 +142,52 @@ int main(void)
         }
         uint32_t fase = agora - inicio_modo;
         uint8_t pontos = 0, leds = 0;
-        //ZDisplay  erro
         if (modo == 3U) {
+            /* Exibe Erro, pisca os LEDs e alterna o buzzer a cada 300 ms. */
             DspHex[3] = 0x0E;
             DspHex[2] = 'r';
             DspHex[1] = 'r';
             DspHex[0] = 'o';
-            if ((fase / 150U) % 2U == 0U) leds = 0x0F;
+            if ((fase / 150U) % 2U == 0U) {
+                leds = 0x0F;
+            }
             HAL_GPIO_WritePin(GPIOB, PINO_BUZZER, ((fase / 300U) % 2U == 0U) ? GPIO_PIN_RESET : GPIO_PIN_SET);
         } else {
             HAL_GPIO_WritePin(GPIOB, PINO_BUZZER, GPIO_PIN_SET);
-            //ZDisplay crono
             if (modo == 1U) {
                 DspHex[3] = crono / 600U;
                 DspHex[2] = (crono / 100U) % 6U;
                 DspHex[1] = (crono / 10U) % 10U;
                 DspHex[0] = crono % 10U;
                 pontos = 0x0AU;
-                if ((fase / 150U) % 2U == 0U) leds = 1U;
-                //ZDisplay  milivolt
+                if ((fase / 150U) % 2U == 0U) {
+                    leds = 1U;
+                }
             } else if (modo == 2U) {
-                uint16_t mv = ((uint32_t)leitura * 3300U) / 4095U; //transforma em mili volt
+                /* Converte a amostra para milivolts considerando referência de 3,3 V. */
+                uint16_t mv = ((uint32_t)leitura * 3300U) / 4095U;
                 DspHex[3] = mv / 1000U;
                 DspHex[2] = (mv / 100U) % 10U;
                 DspHex[1] = (mv / 10U) % 10U;
                 DspHex[0] = mv % 10U;
                 pontos = 0x08U;
-                if ((fase / 150U) % 2U == 0U) leds = 2U;
-                //ZDisplay 8
+                if ((fase / 150U) % 2U == 0U) {
+                    leds = 2U;
+                }
             } else {
                 uint8_t ligado = ((fase / 500U) % 2U == 0U);
-                for (uint8_t i = 0; i < 4; ++i) DspHex[i] = ligado ? 8 : DIG_APAGADO;
+                for (uint8_t i = 0; i < 4; ++i) {
+                    DspHex[i] = ligado ? 8 : DIG_APAGADO;
+                }
                 pontos = ligado ? 0x0FU : 0U;
-                if ((fase / 150U) % 2U == 0U) leds = 1U << ((fase / 300U) % 4U);
+                if ((fase / 150U) % 2U == 0U) {
+                    leds = 1U << ((fase / 300U) % 4U);
+                }
             }
         }
         escrever_leds(leds);
         if ((uint32_t)(agora - t_varre) >= PERIODO_VARREDURA_MS) {
             t_varre = agora;
-//ZDisplay do hex
             mostrar_no_display(DspHex, pontos);
         }
     }
@@ -181,16 +205,22 @@ void SystemClock_Config(void)
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
     RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
     RCC_OscInitStruct.PLL.PLLMUL = RCC_PLL_MUL9;
-    if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) Error_Handler();
+    if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK) {
+        Error_Handler();
+    }
     RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
     RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
     RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
     RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
     RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
-    if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK) Error_Handler();
+    if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK) {
+        Error_Handler();
+    }
     PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_ADC;
     PeriphClkInit.AdcClockSelection = RCC_ADCPCLK2_DIV6;
-    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK) Error_Handler();
+    if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK) {
+        Error_Handler();
+    }
 }
 
 static void MX_NVIC_Init(void)
@@ -213,11 +243,15 @@ static void MX_ADC1_Init(void)
     hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
     hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
     hadc1.Init.NbrOfConversion = 1;
-    if (HAL_ADC_Init(&hadc1) != HAL_OK) Error_Handler();
+    if (HAL_ADC_Init(&hadc1) != HAL_OK) {
+        Error_Handler();
+    }
     sConfig.Channel = ADC_CHANNEL_0;
     sConfig.Rank = ADC_REGULAR_RANK_1;
     sConfig.SamplingTime = ADC_SAMPLETIME_1CYCLE_5;
-    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK) Error_Handler();
+    if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK) {
+        Error_Handler();
+    }
 }
 
 static void MX_USART1_UART_Init(void)
@@ -230,7 +264,9 @@ static void MX_USART1_UART_Init(void)
     huart1.Init.Mode = UART_MODE_TX_RX;
     huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
     huart1.Init.OverSampling = UART_OVERSAMPLING_16;
-    if (HAL_UART_Init(&huart1) != HAL_OK) Error_Handler();
+    if (HAL_UART_Init(&huart1) != HAL_OK) {
+        Error_Handler();
+    }
 }
 
 static void MX_GPIO_Init(void)
@@ -265,7 +301,9 @@ void HAL_ADC_ConvCpltCallback(ADC_HandleTypeDef *hadc)
 
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-    if (huart->Instance != USART1) return; //recebe o erro e sobe tag uart
+    if (huart->Instance != USART1) {
+        return;
+    }
     contador_rx++;
     if (huart->ErrorCode != HAL_UART_ERROR_NONE || uart_erro) {
         uart_erro = 1;
@@ -273,9 +311,12 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
         rx_valido = 0;
         return;
     }
+    /* Desloca a janela de quatro bytes para reconhecer as mensagens. */
     memmove(BufIN, BufIN + 1, sizeof BufIN - 1);
     BufIN[sizeof BufIN - 1] = rx_byte;
-    if (rx_quantidade < sizeof BufIN) rx_quantidade++;//alarme
+    if (rx_quantidade < sizeof BufIN) {
+        rx_quantidade++;
+    }
     if (rx_quantidade == sizeof BufIN) {
         if (memcmp(BufIN, SNDERR, sizeof BufIN) == 0) {
             ultimo_rx_ms = HAL_GetTick();
@@ -310,17 +351,22 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
     }
 }
 
-void HAL_SYSTICK_Callback(void)// CRONO 1, LIMPA TUDO
+void HAL_SYSTICK_Callback(void)
 {
+    /* O SysTick acumula milissegundos para o cronômetro e o ADC. */
     static uint16_t ms_crono = 0, ms_adc = 0;
-    if (!sistema_pronto) return;
+    if (!sistema_pronto) {
+        return;
+    }
     if (tx_limpa_crono) {
         tx_limpa_crono = 0;
         crono_decimos = 0;
         ms_crono = 0;
     } else if (++ms_crono >= 100U) {
         ms_crono = 0;
-        if (++crono_decimos >= 6000U) crono_decimos = 0;
+        if (++crono_decimos >= 6000U) {
+            crono_decimos = 0;
+        }
     }
     if (++ms_adc >= 250U) {
         ms_adc = 0;
@@ -332,7 +378,8 @@ void Error_Handler(void)
 {
     __disable_irq();
     HAL_GPIO_WritePin(GPIOB, PINO_BUZZER, GPIO_PIN_SET);
-    while (1) {}
+    while (1) {
+    }
 }
 
 #ifdef USE_FULL_ASSERT

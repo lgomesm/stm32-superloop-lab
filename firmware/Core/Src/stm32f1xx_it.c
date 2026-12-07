@@ -75,7 +75,7 @@ void NMI_Handler(void)
 
   /* USER CODE END NonMaskableInt_IRQn 0 */
   /* USER CODE BEGIN NonMaskableInt_IRQn 1 */
-   while (1)
+  while (1)
   {
   }
   /* USER CODE END NonMaskableInt_IRQn 1 */
@@ -207,7 +207,8 @@ void SysTick_Handler(void)
 void EXTI3_IRQHandler(void)
 {
   /* USER CODE BEGIN EXTI3_IRQn 0 */
-uint32_t agora = HAL_GetTick();
+  /* Aceita a primeira borda e limita as seguintes pelo debounce. */
+  uint32_t agora = HAL_GetTick();
   if (primeiro_A3 || (uint32_t)(agora - tIN_IRQ3) >= 250U) {
     primeiro_A3 = 0;
     tIN_IRQ3 = agora;
