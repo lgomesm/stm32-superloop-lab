@@ -213,7 +213,7 @@ uint32_t agora = HAL_GetTick();
     tIN_IRQ3 = agora;
     tx_limpa_crono = 1;
   }
-/* USER CODE END EXTI3_IRQn 0 */
+  /* USER CODE END EXTI3_IRQn 0 */
   HAL_GPIO_EXTI_IRQHandler(GPIO_PIN_3);
   /* USER CODE BEGIN EXTI3_IRQn 1 */
 

@@ -16,10 +16,10 @@ O ADC de 12 bits é convertido por `amostra × 3300 / 4095` em milivolts, assumi
 
 O alarme é decidido pela amostra mais recente. A detecção de uma mudança pode demorar até aproximadamente 250 ms mais o processamento e a UART. Sem histerese, ruído próximo ao limite pode causar alternâncias frequentes. A implementação usa exatamente o limiar solicitado; a necessidade de histerese deve ser validada com a disciplina.
 
-A mudança de condição envia quatro bytes ASCII `Erro` ou `-00-`. O alarme muda ao receber uma mensagem completa válida no loopback. O buffer de transmissão não é modificado enquanto o transmissor está ocupado. A lógica atual transmite na inicialização e em mudanças de estado; não há confirmação fim a fim, retransmissão periódica nem recuperação garantida de mensagens perdidas. O jumper e a integridade da UART devem ser verificados na bancada.
+A UART envia periodicamente mensagens de quatro bytes ASCII `Erro` ou `-00-`, a cada 250 ms quando o transmissor está disponível. A recepção processa os bytes individualmente e procura uma mensagem válida. O programa mantém um prazo de 600 ms desde a última mensagem válida e desativa o alarme quando a comunicação expira ou há erro UART. Uma mensagem recebida não confirma, por si só, a integridade física do jumper. O buffer de transmissão não é alterado durante o envio.
 
 ## Limites da entrega
 
 O código do display fornecido apagava zeros à esquerda, incompatível com os formatos exigidos; a versão aqui preserva todos os dígitos e percorre os quatro por chamada. O esqueleto tinha uma condição de varredura invertida e não atualizava o instante anterior; a implementação corrige ambos.
 
-PB12–PB15 e PB5 são apenas hipóteses de mapeamento dos LEDs e buzzer. O `.ioc` não informa seus nomes funcionais. O firmware foi compilado para STM32 com GNU Arm Embedded GCC 13.3.1. A importação na IDE e o ensaio físico estão pendentes.
+PB12–PB15 e PB5 são apenas hipóteses de mapeamento dos LEDs e buzzer. O `.ioc` não informa seus nomes funcionais. Não foi realizada compilação STM32 nem ensaio físico; este repositório não deve ser apresentado como solução validada antes desses testes.
